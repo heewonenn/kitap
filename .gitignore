@@ -1,0 +1,36 @@
+# Secrets and local configuration
+.env
+.env.*
+!.env.example
+appsettings.Local.json
+appsettings.*.local.json
+*.pfx
+*.key
+
+# .NET
+bin/
+obj/
+.vs/
+TestResults/
+
+# Flutter
+.dart_tool/
+.flutter-plugins
+.flutter-plugins-dependencies
+build/
+
+# Editors and OS
+.idea/
+*.user
+*.suo
+.DS_Store
+Thumbs.db
+
+# Dependencies and logs
+node_modules/
+*.log
+
+# Local database files and backups
+*.mdf
+*.ldf
+*.bak
