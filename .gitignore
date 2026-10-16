@@ -34,3 +34,9 @@ node_modules/
 *.mdf
 *.ldf
 *.bak
+
+# Generated browser OCR runtime (npm ci && node scripts/vendor.mjs)
+frontend/vendor/
+tests/cover-test.png
+.local/
+artifacts/

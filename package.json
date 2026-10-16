@@ -1,0 +1,16 @@
+{
+  "name": "kitap",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "check": "node --check frontend/app.js && node --check frontend/preview-api.js && node --test tests/client.test.mjs",
+    "preview": "node scripts/preview.mjs"
+  },
+  "dependencies": {
+    "tesseract.js": "6.0.1"
+  },
+  "devDependencies": {
+    "prettier": "^3.9.10"
+  }
+}

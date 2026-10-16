@@ -1,0 +1,122 @@
+[
+  {
+    "title": "Абай жолы",
+    "author": "Мұхтар Әуезов",
+    "category": "literature",
+    "language": "kk",
+    "description": "Абайдың өмірі мен қазақ қоғамын суреттейтін роман-эпопея. История становления поэта и мыслителя на фоне жизни казахской степи.",
+    "cover": "ink",
+    "publishedYear": 1942,
+    "copies": 3
+  },
+  {
+    "title": "Қара сөздер",
+    "author": "Абай Құнанбайұлы",
+    "category": "philosophy",
+    "language": "kk",
+    "description": "Адам, білім және мінез туралы ойлар. Размышления о знаниях, нравственности и человеческом достоинстве.",
+    "cover": "amber",
+    "publishedYear": 1890,
+    "copies": 2
+  },
+  {
+    "title": "The Design of Everyday Things",
+    "author": "Don Norman",
+    "category": "design",
+    "language": "en",
+    "description": "Почему одни вещи понятны, а другие заставляют ошибаться? Книга о дизайне, обратной связи и внимании к человеку.",
+    "cover": "rose",
+    "publishedYear": 2013,
+    "copies": 2
+  },
+  {
+    "title": "Грокаем алгоритмы",
+    "author": "Адитья Бхаргава",
+    "category": "technology",
+    "language": "ru",
+    "description": "Наглядное знакомство с поиском, сортировкой, графами и динамическим программированием для первых шагов в информатике.",
+    "cover": "green",
+    "publishedYear": 2017,
+    "copies": 2
+  },
+  {
+    "title": "Көшпенділер",
+    "author": "Ілияс Есенберлин",
+    "category": "history",
+    "language": "kk",
+    "description": "Қазақ хандығының қалыптасуы туралы тарихи трилогия. Историческая проза о становлении казахской государственности.",
+    "cover": "rose",
+    "publishedYear": 1969,
+    "copies": 2
+  },
+  {
+    "title": "A Brief History of Time",
+    "author": "Stephen Hawking",
+    "category": "science",
+    "language": "en",
+    "description": "Знакомство с пространством, временем, чёрными дырами и вопросами происхождения Вселенной.",
+    "cover": "blue",
+    "publishedYear": 1988,
+    "copies": 1
+  },
+  {
+    "title": "Python. К вершинам мастерства",
+    "author": "Лучано Рамальо",
+    "category": "technology",
+    "language": "ru",
+    "description": "Структуры данных, функции, объекты и выразительные возможности Python для тех, кто уже знаком с основами языка.",
+    "cover": "lavender",
+    "publishedYear": 2022,
+    "copies": 2
+  },
+  {
+    "title": "Менің атым Қожа",
+    "author": "Бердібек Соқпақбаев",
+    "category": "literature",
+    "language": "kk",
+    "description": "Өзін тануға тырысқан баланың шынайы оқиғасы. Живая повесть о взрослении, школьной жизни и ответственности.",
+    "cover": "green",
+    "publishedYear": 1957,
+    "copies": 3
+  },
+  {
+    "title": "Thinking, Fast and Slow",
+    "author": "Daniel Kahneman",
+    "category": "psychology",
+    "language": "en",
+    "description": "Как мы принимаем решения: интуитивное мышление, обдумывание и типичные ошибки суждения.",
+    "cover": "amber",
+    "publishedYear": 2011,
+    "copies": 2
+  },
+  {
+    "title": "Чистый код",
+    "author": "Роберт Мартин",
+    "category": "technology",
+    "language": "ru",
+    "description": "Практики написания понятного программного кода: именование, функции, тесты и последовательное улучшение структуры.",
+    "cover": "ink",
+    "publishedYear": 2008,
+    "copies": 2
+  },
+  {
+    "title": "Ұшқан ұя",
+    "author": "Бауыржан Момышұлы",
+    "category": "literature",
+    "language": "kk",
+    "description": "Отбасы, тәрбие және балалық шақ туралы естеліктер. Автобиографическая проза о семье, традициях и первых уроках жизни.",
+    "cover": "lavender",
+    "publishedYear": 1975,
+    "copies": 2
+  },
+  {
+    "title": "Sapiens",
+    "author": "Yuval Noah Harari",
+    "category": "history",
+    "language": "en",
+    "description": "Широкий взгляд на историю человечества, возникновение обществ, общих представлений и современных институтов.",
+    "cover": "blue",
+    "publishedYear": 2011,
+    "copies": 2
+  }
+]
