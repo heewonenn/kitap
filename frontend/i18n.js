@@ -459,3 +459,21 @@ Object.assign(texts.ru, {
   BOOK_IN_USE: "У книги есть активная выдача или бронь.",
   SELF_CHANGE_BLOCKED: "Нельзя менять права своей учётной записи.",
 });
+Object.assign(texts.kk, {
+  navHome: "Басты",
+  navCatalog: "Каталог",
+  navMine: "Кітаптарым",
+  navAssistant: "Көмекші",
+  navStaff: "Кітапханашы",
+  navFavorites: "Таңдаулы",
+  mobileNav: "Төменгі мәзір",
+});
+Object.assign(texts.ru, {
+  navHome: "Главная",
+  navCatalog: "Каталог",
+  navMine: "Мои",
+  navAssistant: "Помощник",
+  navStaff: "Работа",
+  navFavorites: "Избранное",
+  mobileNav: "Нижняя навигация",
+});

@@ -1,0 +1,17 @@
+{
+  "name": "KITAP — білімге жақын",
+  "short_name": "KITAP",
+  "description": "Университеттік электрондық кітапхана — каталог, брондау және жеке кабинет.",
+  "start_url": "/#home",
+  "display": "standalone",
+  "background_color": "#f8f7fb",
+  "theme_color": "#7452ae",
+  "icons": [
+    {
+      "src": "/assets/logo.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}

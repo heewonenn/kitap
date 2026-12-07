@@ -232,7 +232,7 @@ function home() {
 }
 function catalog(favorites = false) {
   const books = searchBooks(state.books, { ...state.filter, favorites });
-  return `<div class="page-intro"><h1>${t(favorites ? "favorites" : "catalog")}</h1><p>${t(favorites ? "emptyFavoritesSub" : "catalogSub")}</p></div>${searchbar()}<div class="filters">${["", "literature", "technology", "history", "design"].map((cat) => `<button class="chip ${state.filter.category === cat ? "active" : ""}" data-action="filter" data-category="${cat}">${t(cat || "allCategories")}</button>`).join("")}<select id="filter-language" class="chip" aria-label="${t("language")}"><option value="">${t("allLanguages")}</option>${["kk", "ru", "en"].map((l) => `<option ${state.filter.language === l ? "selected" : ""} value="${l}">${{ kk: "Қазақша", ru: "Русский", en: "English" }[l]}</option>`).join("")}</select><label class="chip"><input id="filter-available" type="checkbox" ${state.filter.available ? "checked" : ""}> ${t("onlyAvailable")}</label></div><div class="section-head"><small id="result-count">${books.length} ${t("found")}</small><button class="text-btn" data-action="reset-filter">${t("reset")}</button></div><div id="catalog-results">${books.length ? cards(books, "catalog-grid") : empty(favorites ? "emptyFavorites" : "noResults", favorites ? "emptyFavoritesSub" : "noResultsSub", favorites ? "heart" : "search")}</div>`;
+  return `<div class="page-intro"><h1>${t(favorites ? "favorites" : "catalog")}</h1><p>${t(favorites ? "emptyFavoritesSub" : "catalogSub")}</p></div>${searchbar()}<div class="filters"><div class="filter-chips">${["", "literature", "technology", "history", "design"].map((cat) => `<button class="chip ${state.filter.category === cat ? "active" : ""}" data-action="filter" data-category="${cat}">${t(cat || "allCategories")}</button>`).join("")}</div><div class="filter-controls"><select id="filter-language" class="chip" aria-label="${t("language")}"><option value="">${t("allLanguages")}</option>${["kk", "ru", "en"].map((l) => `<option ${state.filter.language === l ? "selected" : ""} value="${l}">${{ kk: "Қазақша", ru: "Русский", en: "English" }[l]}</option>`).join("")}</select><label class="chip filter-check"><input id="filter-available" type="checkbox" ${state.filter.available ? "checked" : ""}> ${t("onlyAvailable")}</label></div></div><div class="section-head"><small id="result-count">${books.length} ${t("found")}</small><button class="text-btn" data-action="reset-filter">${t("reset")}</button></div><div id="catalog-results">${books.length ? cards(books, "catalog-grid") : empty(favorites ? "emptyFavorites" : "noResults", favorites ? "emptyFavoritesSub" : "noResultsSub", favorites ? "heart" : "search")}</div>`;
 }
 function activityCard(row, isReservation) {
   const b = state.books.find((b) => b.id == row.bookId) || {
@@ -276,7 +276,7 @@ function staff() {
     )
     .join(
       "",
-    )}</div><div class="section-head"><h2>${t("activeLoans")}</h2><div><button class="btn secondary" data-action="add-book">${icon("plus")}${t("addBook")}</button> <button class="btn" data-action="issue">${icon("plus")}${t("issue")}</button></div></div><div class="table-wrap"><table><thead><tr>${["book", "readerName", "inventory", "due", "actions"].map((k) => `<th scope="col">${t(k)}</th>`).join("")}</tr></thead><tbody>${s.loans.map((l) => `<tr><td><strong>${escape(l.title)}</strong></td><td>${escape(l.reader)}</td><td>${escape(l.inventoryNumber)}</td><td>${date(l.dueAt)}${new Date(l.dueAt) < new Date() ? `<br><span class="status expired">${t("overdue")}</span>` : ""}</td><td><button class="btn secondary small" data-action="return" data-id="${l.id}">${t("returnBook")}</button></td></tr>`).join("") || `<tr><td colspan="5">${t("noActiveLoans")}</td></tr>`}</tbody></table></div><div class="section-head" style="margin-top:28px"><h2>${t("reservations")}</h2></div><div class="table-wrap"><table><thead><tr>${["book", "readerName", "status", "takeUntil"].map((k) => `<th>${t(k)}</th>`).join("")}</tr></thead><tbody>${s.reservations.map((r) => `<tr><td>${escape(r.title)}</td><td>${escape(r.reader)}</td><td><span class="status ${r.state}">${t(r.state)}</span></td><td>${r.expiresAt ? date(r.expiresAt, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : "—"}</td></tr>`).join("") || `<tr><td colspan="4">${t("emptyReservations")}</td></tr>`}</tbody></table></div>`;
+    )}</div><div class="section-head staff-actions-head"><h2>${t("activeLoans")}</h2><div class="staff-actions"><button class="btn secondary" data-action="add-book">${icon("plus")}${t("addBook")}</button> <button class="btn" data-action="issue">${icon("plus")}${t("issue")}</button></div></div><div class="table-wrap" tabindex="0" role="region" aria-label="${t("activeLoans")}"><table><thead><tr>${["book", "readerName", "inventory", "due", "actions"].map((k) => `<th scope="col">${t(k)}</th>`).join("")}</tr></thead><tbody>${s.loans.map((l) => `<tr><td data-label="${escape(t("book"))}"><strong>${escape(l.title)}</strong></td><td data-label="${escape(t("readerName"))}">${escape(l.reader)}</td><td data-label="${escape(t("inventory"))}">${escape(l.inventoryNumber)}</td><td data-label="${escape(t("due"))}">${date(l.dueAt)}${new Date(l.dueAt) < new Date() ? `<br><span class="status expired">${t("overdue")}</span>` : ""}</td><td data-label="${escape(t("actions"))}"><button class="btn secondary small" data-action="return" data-id="${l.id}">${t("returnBook")}</button></td></tr>`).join("") || `<tr class="empty-row"><td colspan="5">${t("noActiveLoans")}</td></tr>`}</tbody></table></div><div class="section-head" style="margin-top:28px"><h2>${t("reservations")}</h2></div><div class="table-wrap" tabindex="0" role="region" aria-label="${t("reservations")}"><table><thead><tr>${["book", "readerName", "status", "takeUntil"].map((k) => `<th scope="col">${t(k)}</th>`).join("")}</tr></thead><tbody>${s.reservations.map((r) => `<tr><td data-label="${escape(t("book"))}"><strong>${escape(r.title)}</strong></td><td data-label="${escape(t("readerName"))}">${escape(r.reader)}</td><td data-label="${escape(t("status"))}"><span class="status ${r.state}">${t(r.state)}</span></td><td data-label="${escape(t("takeUntil"))}">${r.expiresAt ? date(r.expiresAt, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : "—"}</td></tr>`).join("") || `<tr class="empty-row"><td colspan="4">${t("emptyReservations")}</td></tr>`}</tbody></table></div>`;
 }
 function field(name, label, type = "text", value = "", extra = "") {
   return `<div class="field"><label for="${name}">${t(label)}</label><input class="form-control" id="${name}" name="${name}" type="${type}" value="${escape(value)}" ${extra}></div>`;
@@ -302,19 +302,38 @@ function render() {
   if (state.user.role === "admin") nav.push(["admin", "settings"]);
   if (!nav.some((n) => n[0] === state.page)) state.page = "home";
   const unread = state.activity.notifications.filter((n) => !n.seen).length;
+  const activeLoanCount = state.activity.loans.filter(
+    (l) => !l.returnedAt,
+  ).length;
+  const mobileNav =
+    state.user.role === "reader"
+      ? [
+          ["home", "home", "navHome"],
+          ["catalog", "catalog", "navCatalog"],
+          ["mine", "book", "navMine"],
+          ["assistant", "spark", "navAssistant"],
+          ["favorites", "heart", "navFavorites"],
+        ]
+      : [
+          ["home", "home", "navHome"],
+          ["catalog", "catalog", "navCatalog"],
+          ["staff", "building", "navStaff"],
+          ["mine", "book", "navMine"],
+          ["favorites", "heart", "navFavorites"],
+        ];
   $("#app").innerHTML =
-    `<div class="shell"><aside class="sidebar" aria-label="${t("menu")}">${brand()}<div class="nav-label">${t("menu")}</div><nav class="nav">${nav.map(([name, i]) => `<a href="#${name}" class="${state.page === name ? "active" : ""}" ${state.page === name ? 'aria-current="page"' : ""}>${icon(i)}${t(name)}${name === "mine" && state.activity.loans.some((l) => !l.returnedAt) ? `<span class="pill">${state.activity.loans.filter((l) => !l.returnedAt).length}</span>` : ""}</a>`).join("")}</nav><div class="sidebar-bottom"><div class="library-badge">${icon("building")}<span><small>${t("organization")}</small><strong>${escape(state.user.organization)}</strong></span></div><button class="side-help" data-action="access">${icon("eye")}${t("settings")}</button><button class="side-help" data-action="help">${icon("help")}${t("help")}</button></div></aside><div class="content-wrap"><header class="topbar"><button class="icon-btn mobile-toggle" data-action="menu" aria-label="${t("menu")}" aria-expanded="false">${icon("menu")}</button><span class="breadcrumb">${escape(state.user.organization)} <span style="padding:0 10px">/</span> <b>${t(state.page)}</b></span><div class="top-actions">${state.config.demo ? `<span class="demo-tag">${t("demo")}</span>` : ""}<button class="lang-btn" data-action="language" aria-label="Қазақша / Русский">${state.lang === "kk" ? "ҚАЗ" : "РУС"}⌄</button><button class="icon-btn" data-action="access" aria-label="${t("settings")}">${icon("eye")}</button><button class="icon-btn" data-action="notifications" aria-label="${t("notifications")}${unread ? " (" + unread + ")" : ""}">${icon("bell")}${unread ? '<span class="dot"></span>' : ""}</button><button class="profile" data-action="profile" aria-label="${escape(state.user.name)}"><span class="avatar">${escape(state.user.name[0])}</span><span class="profile-text"><strong>${escape(state.user.name)}</strong><small>${t(state.user.role)}</small></span></button></div></header><main class="main" id="main" tabindex="-1">${state.preview ? `<div class="notice">${t("preview")}</div>` : ""}${{ home, catalog: () => catalog(), favorites: () => catalog(true), mine, assistant, collections: () => `<div class="page-intro"><h1>${t("collections")}</h1><p>${t("collectionsTitle")}</p></div>${collectionCards()}<div style="margin-top:30px">${cards(state.books.slice(4, 8))}</div>`, staff, admin: () => admin() + management() }[state.page]()}<footer class="footer"><span>© ${new Date().getFullYear()} KITAP · ${t("footer")}</span><span>Қазақша & Русский · ${t("brand")}</span></footer></main></div></div>`;
+    `<div class="shell"><div class="sidebar-backdrop" data-action="close-menu" aria-hidden="true"></div><aside class="sidebar" aria-label="${t("menu")}"><div class="sidebar-head">${brand()}<button class="icon-btn mobile-close" data-action="close-menu" aria-label="${t("close")}">${icon("close")}</button></div><div class="nav-label">${t("menu")}</div><nav class="nav">${nav.map(([name, i]) => `<a href="#${name}" class="${state.page === name ? "active" : ""}" ${state.page === name ? 'aria-current="page"' : ""}>${icon(i)}${t(name)}${name === "mine" && activeLoanCount ? `<span class="pill">${activeLoanCount}</span>` : ""}</a>`).join("")}</nav><div class="sidebar-bottom"><div class="library-badge">${icon("building")}<span><small>${t("organization")}</small><strong>${escape(state.user.organization)}</strong></span></div><button class="side-help" data-action="access">${icon("eye")}${t("settings")}</button><button class="side-help" data-action="help">${icon("help")}${t("help")}</button></div></aside><div class="content-wrap"><header class="topbar"><div class="topbar-left"><button class="icon-btn mobile-toggle" data-action="menu" aria-label="${t("menu")}" aria-expanded="false">${icon("menu")}</button><a class="mobile-title" href="#home"><img src="/assets/logo.svg" alt="" width="26" height="26"><span><strong>KITAP</strong><small>${t(state.page)}</small></span></a><span class="breadcrumb">${escape(state.user.organization)} <span style="padding:0 10px">/</span> <b>${t(state.page)}</b></span></div><div class="top-actions">${state.config.demo ? `<span class="demo-tag">${t("demo")}</span>` : ""}<button class="lang-btn" data-action="language" aria-label="Қазақша / Русский">${state.lang === "kk" ? "ҚАЗ" : "РУС"}⌄</button><button class="icon-btn" data-action="access" aria-label="${t("settings")}">${icon("eye")}</button><button class="icon-btn" data-action="notifications" aria-label="${t("notifications")}${unread ? " (" + unread + ")" : ""}">${icon("bell")}${unread ? '<span class="dot"></span>' : ""}</button><button class="profile" data-action="profile" aria-label="${escape(state.user.name)}"><span class="avatar">${escape(state.user.name[0])}</span><span class="profile-text"><strong>${escape(state.user.name)}</strong><small>${t(state.user.role)}</small></span></button></div></header><main class="main" id="main" tabindex="-1">${state.preview ? `<div class="notice">${t("preview")}</div>` : ""}${{ home, catalog: () => catalog(), favorites: () => catalog(true), mine, assistant, collections: () => `<div class="page-intro"><h1>${t("collections")}</h1><p>${t("collectionsTitle")}</p></div>${collectionCards()}<div style="margin-top:30px">${cards(state.books.slice(4, 8))}</div>`, staff, admin: () => admin() + management() }[state.page]()}<footer class="footer"><span>© ${new Date().getFullYear()} KITAP · ${t("footer")}</span><span>Қазақша & Русский · ${t("brand")}</span></footer></main></div><nav class="bottom-nav" aria-label="${t("mobileNav")}">${mobileNav.map(([name, i, labelKey]) => `<a href="#${name}" class="bottom-nav-item ${state.page === name ? "active" : ""}" ${state.page === name ? 'aria-current="page"' : ""}><span class="bottom-nav-icon">${icon(i)}${name === "mine" && activeLoanCount ? `<span class="bottom-badge">${activeLoanCount}</span>` : ""}</span><span class="bottom-nav-label">${t(labelKey)}</span></a>`).join("")}</nav></div>`;
   document.title = `${t(state.page)} · KITAP`;
 }
 function renderLogin() {
   document.title = "KITAP — " + t("brand");
   $("#app").innerHTML =
-    `<main class="auth-page" id="main"><section class="auth-visual">${ornament()}${brand()}<div><div class="eyebrow">${t("heroEyebrow")}</div><h1>${t("loginVisual")}</h1><p>${t("loginVisualSub")}</p>${art()}</div><small>${t("footer")}</small></section><section class="auth-form-wrap"><div class="auth-top"><button class="lang-btn" data-action="language">${state.lang === "kk" ? "ҚАЗ" : "РУС"}⌄</button><button class="icon-btn" data-action="access" aria-label="${t("settings")}">${icon("eye")}</button></div><h2>${t("loginTitle")}</h2><p>${t("loginSub")}</p><form id="login-form"><div class="field"><label for="organization">${t("organization")}</label><select class="form-control" id="organization" name="organizationId">${state.organizations.map((o) => `<option value="${o.id}">${escape(o.name)}</option>`).join("")}</select></div>${field("email", "email", "email", "", 'required autocomplete="username" maxlength="180"')}${field("password", "password", "password", "", 'required autocomplete="current-password" maxlength="256"')}<div class="error" id="login-error" role="alert"></div><button class="btn">${t("login")}${icon("arrow")}</button><button type="button" class="text-btn" data-action="forgot" style="margin:12px auto">${t("forgot")}</button></form>${state.config.demo ? `<section class="demo-login"><h3>${t("demoTitle")}</h3><p>${t("demoSub")}</p><div class="demo-roles">${["reader", "librarian", "admin"].map((r) => `<button class="btn ${r === "reader" ? "" : "secondary"}" data-action="demo-login" data-role="${r}">${t(r)}</button>`).join("")}</div></section>` : ""}${state.preview ? `<p class="notice" style="margin-top:18px">${t("preview")}</p>` : ""}</section></main>`;
+    `<main class="auth-page" id="main"><section class="auth-visual">${ornament()}${brand()}<div><div class="eyebrow">${t("heroEyebrow")}</div><h1>${t("loginVisual")}</h1><p>${t("loginVisualSub")}</p>${art()}</div><small>${t("footer")}</small></section><section class="auth-form-wrap"><div class="auth-top"><div class="auth-mobile-brand"><img src="/assets/logo.svg" alt="" width="34" height="34"><span><strong>KITAP</strong><small>${t("brand")}</small></span></div><div class="auth-top-actions"><button class="lang-btn" data-action="language">${state.lang === "kk" ? "ҚАЗ" : "РУС"}⌄</button><button class="icon-btn" data-action="access" aria-label="${t("settings")}">${icon("eye")}</button></div></div><h2>${t("loginTitle")}</h2><p>${t("loginSub")}</p><form id="login-form"><div class="field"><label for="organization">${t("organization")}</label><select class="form-control" id="organization" name="organizationId">${state.organizations.map((o) => `<option value="${o.id}">${escape(o.name)}</option>`).join("")}</select></div>${field("email", "email", "email", "", 'required autocomplete="username" maxlength="180"')}${field("password", "password", "password", "", 'required autocomplete="current-password" maxlength="256"')}<div class="error" id="login-error" role="alert"></div><button class="btn">${t("login")}${icon("arrow")}</button><button type="button" class="text-btn" data-action="forgot" style="margin:12px auto">${t("forgot")}</button></form>${state.config.demo ? `<section class="demo-login"><h3>${t("demoTitle")}</h3><p>${t("demoSub")}</p><div class="demo-roles">${["reader", "librarian", "admin"].map((r) => `<button class="btn ${r === "reader" ? "" : "secondary"}" data-action="demo-login" data-role="${r}">${t(r)}</button>`).join("")}</div></section>` : ""}${state.preview ? `<p class="notice" style="margin-top:18px">${t("preview")}</p>` : ""}</section></main>`;
 }
 function modal(title, html) {
   lastFocus = document.activeElement;
   const d = $("#dialog");
-  d.innerHTML = `<div class="dialog-head"><h2 id="dialog-title">${title}</h2><button class="icon-btn" data-action="close" aria-label="${t("close")}">${icon("close")}</button></div>${html}`;
+  d.innerHTML = `<div class="dialog-head"><h2 id="dialog-title">${title}</h2><button class="icon-btn" data-action="close" aria-label="${t("close")}">${icon("close")}</button></div><div class="dialog-body">${html}</div>`;
   if (!d.open) d.showModal();
 }
 $("#dialog").addEventListener("close", () => {
@@ -324,6 +343,19 @@ $("#dialog").addEventListener("close", () => {
   }
   lastFocus?.focus?.();
 });
+$("#dialog").addEventListener("click", (e) => {
+  if (e.target === $("#dialog")) $("#dialog").close();
+});
+function setMenuOpen(open) {
+  const sb = $(".sidebar");
+  const bd = $(".sidebar-backdrop");
+  const btn = $(".mobile-toggle");
+  if (!sb) return;
+  sb.classList.toggle("open", open);
+  bd?.classList.toggle("open", open);
+  btn?.setAttribute("aria-expanded", String(open));
+  document.body.classList.toggle("menu-open", open);
+}
 function access() {
   modal(
     t("accessTitle"),
@@ -477,11 +509,10 @@ document.addEventListener("click", async (event) => {
         render();
         break;
       case "menu":
-        $(".sidebar").classList.toggle("open");
-        button.setAttribute(
-          "aria-expanded",
-          $(".sidebar").classList.contains("open"),
-        );
+        setMenuOpen(!$(".sidebar")?.classList.contains("open"));
+        break;
+      case "close-menu":
+        setMenuOpen(false);
         break;
       case "access":
         access();
@@ -859,12 +890,16 @@ document.addEventListener("input", (event) => {
   }
 });
 window.addEventListener("hashchange", () => {
+  setMenuOpen(false);
   state.page = location.hash.slice(1) || "home";
   render();
   $("#main")?.focus({ preventScroll: true });
   window.scrollTo(0, 0);
 });
 document.addEventListener("keydown", (e) => {
+  if (e.key === "Escape" && $(".sidebar")?.classList.contains("open")) {
+    setMenuOpen(false);
+  }
   if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
     e.preventDefault();
     if (!$("#search")) {
@@ -900,7 +935,7 @@ async function start() {
   }
 }
 function management() {
-  return `<section style="margin-top:25px"><h2 style="margin-bottom:15px">${t("readerName")}</h2><div class="table-wrap"><table><thead><tr><th>${t("name")}</th><th>${t("email")}</th><th>${t("role")}</th><th>${t("actions")}</th></tr></thead><tbody>${state.staff.readers.map((u) => `<tr><td>${escape(u.name)}</td><td>${escape(u.email)}</td><td>${t(u.role)}${u.active ? "" : " · " + t("unavailable")}</td><td>${u.id === state.user.id ? "—" : `<button class="btn outline small" data-action="edit-user" data-id="${u.id}">${t("edit")}</button>`}</td></tr>`).join("")}</tbody></table></div><h2 style="margin:25px 0 15px">${t("catalog")}</h2><div class="table-wrap"><table><thead><tr><th>${t("book")}</th><th>${t("author")}</th><th>${t("actions")}</th></tr></thead><tbody>${state.books.map((b) => `<tr><td>${escape(b.title)}</td><td>${escape(b.author)}</td><td><button class="btn outline small" data-action="edit-book" data-id="${b.id}">${t("edit")}</button></td></tr>`).join("")}</tbody></table></div></section>`;
+  return `<section style="margin-top:25px"><h2 style="margin-bottom:15px">${t("readerName")}</h2><div class="table-wrap" tabindex="0" role="region" aria-label="${t("readerName")}"><table><thead><tr><th scope="col">${t("name")}</th><th scope="col">${t("email")}</th><th scope="col">${t("role")}</th><th scope="col">${t("actions")}</th></tr></thead><tbody>${state.staff.readers.map((u) => `<tr><td data-label="${escape(t("name"))}"><strong>${escape(u.name)}</strong></td><td data-label="${escape(t("email"))}">${escape(u.email)}</td><td data-label="${escape(t("role"))}">${t(u.role)}${u.active ? "" : " · " + t("unavailable")}</td><td data-label="${escape(t("actions"))}">${u.id === state.user.id ? "—" : `<button class="btn outline small" data-action="edit-user" data-id="${u.id}">${t("edit")}</button>`}</td></tr>`).join("")}</tbody></table></div><h2 style="margin:25px 0 15px">${t("catalog")}</h2><div class="table-wrap" tabindex="0" role="region" aria-label="${t("catalog")}"><table><thead><tr><th scope="col">${t("book")}</th><th scope="col">${t("author")}</th><th scope="col">${t("actions")}</th></tr></thead><tbody>${state.books.map((b) => `<tr><td data-label="${escape(t("book"))}"><strong>${escape(b.title)}</strong></td><td data-label="${escape(t("author"))}">${escape(b.author)}</td><td data-label="${escape(t("actions"))}"><button class="btn outline small" data-action="edit-book" data-id="${b.id}">${t("edit")}</button></td></tr>`).join("")}</tbody></table></div></section>`;
 }
 function editUser(id) {
   const u = state.staff.readers.find((u) => u.id === id);
