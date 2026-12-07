@@ -1,5 +1,6 @@
 // Explicit browser-only showcase. Never used when runtime-config.mode is "server".
 const organizations = [
+  { id: 9, name: "Astana International University (AIU)" },
   { id: 1, name: "Әл-Фараби атындағы ҚазҰУ / КазНУ им. аль-Фараби (Al-Farabi KazNU)" },
   { id: 2, name: "Л.Н. Гумилев атындағы ЕҰУ / ЕНУ им. Л.Н. Гумилева (L.N. Gumilyov ENU)" },
   { id: 3, name: "Satbayev University (Сәтбаев университеті)" },
