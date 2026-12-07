@@ -38,6 +38,68 @@ export class PreviewApi {
       reservations: [],
       notifications: [],
       favorites: [],
+      reviews: [
+        {
+          id: 1,
+          userId: 1,
+          authorName: "Айдана Нұрланқызы (3-курс, АЖ)",
+          role: "reader",
+          bookId: 1,
+          bookTitle: "Абай жолы",
+          rating: 5,
+          comment:
+            "Сайт өте ыңғайлы! Телефоннан кіріп «Абай жолы» кітабын 1 минутта брондап алдым, кітапханада кезекте тұрмадым.",
+          createdAt: "2026-10-18T09:15:00.000Z",
+        },
+        {
+          id: 2,
+          userId: 1,
+          authorName: "Данияр Қасымов (2-курс, ВТиПО)",
+          role: "reader",
+          bookId: 5,
+          bookTitle: "Clean Code",
+          rating: 5,
+          comment:
+            "Очень удобно искать учебники по программированию и сразу видеть, сколько экземпляров свободно в читальном зале. Печать квитанции и календарь возврата супер!",
+          createdAt: "2026-10-22T14:40:00.000Z",
+        },
+        {
+          id: 3,
+          userId: 1,
+          authorName: "Мәдина Ерболқызы (Магистратура)",
+          role: "reader",
+          bookId: 2,
+          bookTitle: "Қара сөздер",
+          rating: 5,
+          comment:
+            "Қазақша және орысша тіл ауыстыруы өте таза істейді. Мобильді нұсқасы кәдімгі қосымша сияқты ашылады.",
+          createdAt: "2026-10-27T11:05:00.000Z",
+        },
+        {
+          id: 4,
+          userId: 1,
+          authorName: "Әлібек Серіков (1-курс, ФИТ)",
+          role: "reader",
+          bookId: null,
+          bookTitle: "",
+          rating: 4,
+          comment:
+            "Поиск по каталогу быстрый, сразу показывает статус книги и срок возврата. Хотелось бы ещё больше новых учебников по AI и Python.",
+          createdAt: "2026-11-01T16:20:00.000Z",
+        },
+        {
+          id: 5,
+          userId: 2,
+          authorName: "Аружан Төлегенова (Кітапханашы)",
+          role: "librarian",
+          bookId: null,
+          bookTitle: "",
+          rating: 5,
+          comment:
+            "Кітап беру, қайтару және есептерді басып шығару жұмысымызды әлдеқайда жеңілдетті.",
+          createdAt: "2026-11-04T08:50:00.000Z",
+        },
+      ],
       readers: ["reader", "librarian", "admin"].map((role, i) => ({
         id: i + 1,
         name: ["Айдана", "Аружан", "KITAP Admin"][i],
@@ -315,6 +377,39 @@ export class PreviewApi {
     } else if (path === "/admin/settings") {
       if (role !== "admin") throw Error("FORBIDDEN");
       Object.assign(d, body);
+    } else if (path === "/reviews") {
+      d.reviews = Array.isArray(d.reviews) ? d.reviews : [];
+      if (body === undefined) {
+        result = [...d.reviews].sort(
+          (a, b) => new Date(b.createdAt) - new Date(a.createdAt),
+        );
+      } else {
+        const rating = Number(body.rating);
+        const comment = String(body.comment ?? "").trim();
+        const authorName = (
+          String(body.authorName ?? "").trim() || u.name
+        ).slice(0, 80);
+        if (!Number.isInteger(rating) || rating < 1 || rating > 5)
+          throw Error("INVALID_INPUT");
+        if (comment.length < 5 || comment.length > 600)
+          throw Error("INVALID_INPUT");
+        const bookId = body.bookId ? Number(body.bookId) : null;
+        const book = bookId
+          ? d.books.find((b) => b.id === bookId && !b.archived)
+          : null;
+        result = {
+          id: Math.max(0, ...d.reviews.map((r) => r.id)) + 1,
+          userId: u.id,
+          authorName,
+          role: u.role,
+          bookId: book?.id ?? null,
+          bookTitle: book?.title ?? "",
+          rating,
+          comment,
+          createdAt: new Date().toISOString(),
+        };
+        d.reviews.push(result);
+      }
     } else if (path === "/admin/users") {
       if (role !== "admin") throw Error("FORBIDDEN");
       d.readers.push({
