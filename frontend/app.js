@@ -37,6 +37,9 @@ const paths = {
   print:
     "M6 9V3h12v6 M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2 M6 14h12v7H6Z",
   star: "m12 2 3.1 6.3 6.9 1-5 4.9 1.2 6.8L12 17.8 5.8 21 7 14.2 2 9.3l6.9-1Z",
+  shield: "M12 2 4 5v6c0 5.5 3.4 10.4 8 11 4.6-.6 8-5.5 8-11V5Z M9 12l2 2 4-4",
+  chart: "M4 20h16 M7 16v-5 M12 16V8 M17 16v-8",
+  clipboard: "M9 3h6v3H9Z M7 5H5v16h14V5h-2 M9 12h6 M9 16h4",
 };
 const icon = (name, extra = "") =>
   `<svg class="icon ${extra}" viewBox="0 0 24 24" aria-hidden="true"><path d="${paths[name] || paths.book}"/></svg>`;
@@ -51,6 +54,7 @@ const state = {
   reviews: [],
   reviewBookId: "",
   staff: null,
+  audit: [],
   config: {},
   organizations: [],
   page: "home",
@@ -170,6 +174,9 @@ async function refresh() {
     api("/reviews").catch(() => []),
   ]);
   if (state.user.role !== "reader") state.staff = await api("/staff");
+  if (state.user.role === "admin")
+    state.audit = await api("/admin/audit").catch(() => []);
+  else state.audit = [];
 }
 function applySettings() {
   document.documentElement.lang = state.lang;
@@ -363,6 +370,38 @@ function buildReportDoc(kind) {
     const res = state.activity.reservations.filter((r) => r.active);
     const docHtml = `<article class="doc-page">${printHeaderHtml(t("docMyFormTitle"), code)}<table class="doc-table"><tbody><tr><th>${t("name")}</th><td><b>${escape(state.user.name)}</b></td><th>${t("email")}</th><td>${escape(state.user.email)}</td></tr><tr><th>${t("organization")}</th><td>${escape(state.user.organization)}</td><th>${t("role")}</th><td>${escape(t(state.user.role))}</td></tr></tbody></table><h2>${t("activeLoans")}</h2><table class="doc-table"><thead><tr><th>№</th><th>${t("book")}</th><th>${t("inventory")}</th><th>${t("returnUntil")}</th></tr></thead><tbody>${loans.length ? loans.map((l, i) => `<tr><td>${i + 1}</td><td>${escape(l.title)}</td><td>${escape(l.inventoryNumber)}</td><td>${escape(date(l.dueAt, { day: "numeric", month: "long", year: "numeric" }))}</td></tr>`).join("") : `<tr><td colspan="4">${t("noLoans")}</td></tr>`}</tbody></table><h2>${t("reservations")}</h2><table class="doc-table"><thead><tr><th>№</th><th>${t("book")}</th><th>${t("status")}</th><th>${t("takeUntil")}</th></tr></thead><tbody>${res.length ? res.map((r, i) => `<tr><td>${i + 1}</td><td>${escape(r.title)}</td><td>${escape(t(r.state))}</td><td>${r.expiresAt ? escape(date(r.expiresAt, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })) : "—"}</td></tr>`).join("") : `<tr><td colspan="4">${t("emptyReservations")}</td></tr>`}</tbody></table>${printFooterHtml(true)}</article>`;
     openPrintDoc(t("printMyForm"), docHtml);
+    return;
+  }
+  if (kind === "overdue") {
+    const overdue = (state.staff?.loans || []).filter(
+      (l) => new Date(l.dueAt) < new Date(),
+    );
+    const docHtml = `<article class="doc-page">${printHeaderHtml(t("docOverdueTitle"), code)}<p class="doc-lead">${t("overdue")}: <b>${overdue.length}</b></p><table class="doc-table"><thead><tr><th>№</th><th>${t("book")}</th><th>${t("readerName")}</th><th>${t("inventory")}</th><th>${t("due")}</th></tr></thead><tbody>${overdue.length ? overdue.map((l, i) => `<tr><td>${i + 1}</td><td>${escape(l.title)}</td><td>${escape(l.reader)}</td><td>${escape(l.inventoryNumber)}</td><td>${escape(date(l.dueAt, { day: "numeric", month: "short", year: "numeric" }))}</td></tr>`).join("") : `<tr><td colspan="5">${t("noOverdue")}</td></tr>`}</tbody></table>${printFooterHtml(false)}</article>`;
+    openPrintDoc(t("printOverdue"), docHtml);
+    return;
+  }
+  if (kind === "analytics") {
+    const totalCopies = state.books.reduce((a, b) => a + Number(b.total || 0), 0);
+    const availCopies = state.books.reduce(
+      (a, b) => a + Number(b.available || 0),
+      0,
+    );
+    const util = totalCopies
+      ? Math.round(((totalCopies - availCopies) / totalCopies) * 100)
+      : 0;
+    const cats = [
+      "literature",
+      "technology",
+      "history",
+      "science",
+      "design",
+      "psychology",
+      "philosophy",
+    ]
+      .map((c) => ({ c, n: state.books.filter((b) => b.category === c).length }))
+      .filter((x) => x.n > 0);
+    const docHtml = `<article class="doc-page">${printHeaderHtml(t("docAnalyticsTitle"), code)}<table class="doc-table"><thead><tr><th>${t("totalBooks")}</th><th>${t("totalCopiesLabel")}</th><th>${t("availableCopiesLabel")}</th><th>${t("fundUtilization")}</th><th>${t("avgRating")}</th></tr></thead><tbody><tr><td><b>${state.books.length}</b></td><td><b>${totalCopies}</b></td><td><b>${availCopies}</b></td><td><b>${util}%</b></td><td><b>${avgRating()} ★ (${state.reviews.length})</b></td></tr></tbody></table><h2>${t("categoryStats")}</h2><table class="doc-table"><thead><tr><th>${t("category")}</th><th>${t("totalBooks")}</th></tr></thead><tbody>${cats.map((x) => `<tr><td>${escape(t(x.c))}</td><td><b>${x.n}</b></td></tr>`).join("")}</tbody></table>${printFooterHtml(false)}</article>`;
+    openPrintDoc(t("printAnalytics"), docHtml);
   }
 }
 function buildLoanReceipt(loanId) {
@@ -444,6 +483,70 @@ function field(name, label, type = "text", value = "", extra = "") {
 function admin() {
   return `<div class="page-intro"><h1>${t("admin")}</h1><p>${t("adminSub")}</p></div><div class="two-col"><form class="panel" id="settings-form"><h2 style="margin-bottom:22px">${t("rules")}</h2>${field("loanDays", "loanDays", "number", state.user.loanDays, 'min="1" max="90" required')}${field("holdHours", "holdHours", "number", state.user.holdHours, 'min="1" max="168" required')}<p class="notice">${t("rulesHint")}</p><button class="btn">${t("save")}</button></form><form class="panel" id="user-form"><h2 style="margin-bottom:22px">${t("newUser")}</h2>${field("name", "name", "text", "", 'required minlength="2" maxlength="160"')}${field("email", "email", "email", "", 'required maxlength="180" autocomplete="off"')}${field("password", "password", "password", "", 'required minlength="12" maxlength="256" autocomplete="new-password"')}<p class="muted" style="font-size:.7rem;margin-bottom:16px">${t("passwordHint")}</p><div class="field"><label for="role">${t("role")}</label><select id="role" name="role" class="form-control">${["reader", "librarian", "admin"].map((r) => `<option value="${r}">${t(r)}</option>`).join("")}</select></div><button class="btn">${t("save")}</button></form></div>`;
 }
+function settingsView() {
+  const s = state.settings;
+  return `<div class="page-intro"><h1>${t("settingsPage")}</h1><p>${t("settingsSub")}</p></div><div class="two-col"><form class="panel" id="password-form" aria-labelledby="pw-heading"><h2 id="pw-heading" class="sec-head">${icon("shield")}${t("changePassword")}</h2>${field("currentPassword", "currentPassword", "password", "", 'required autocomplete="current-password" maxlength="256"')}${field("newPassword", "newPassword", "password", "", 'required minlength="8" maxlength="256" autocomplete="new-password"')}${field("confirmPassword", "confirmPassword", "password", "", 'required minlength="8" maxlength="256" autocomplete="new-password"')}<div class="error" id="password-error" role="alert"></div><button class="btn" type="submit">${t("save")}</button></form><form class="panel" id="email-form" aria-labelledby="em-heading"><h2 id="em-heading" class="sec-head">${icon("shield")}${t("changeEmail")}</h2><p class="muted" style="font-size:.78rem;margin-bottom:14px">${t("email")}: <b>${escape(state.user.email)}</b></p><div class="field"><label for="new-email">${t("newEmail")}</label><input class="form-control" id="new-email" name="email" type="email" value="${escape(state.user.email)}" required maxlength="180" autocomplete="email"></div><div class="field"><label for="email-cur-pw">${t("currentPassword")}</label><input class="form-control" id="email-cur-pw" name="currentPassword" type="password" required autocomplete="current-password" maxlength="256"></div><div class="error" id="email-error" role="alert"></div><button class="btn" type="submit">${t("save")}</button></form></div><div class="two-col" style="margin-top:22px"><section class="panel"><h2 style="margin-bottom:12px">${t("interfacePrefs")}</h2><div class="setting-row"><span>${t("language")}</span>${langSwitch()}</div>${[
+    ["contrast", "contrast"],
+    ["motion", "motion"],
+    ["reading", "readingMode"],
+    ["notifyDue", "notifyDue"],
+    ["notifyReady", "notifyReady"],
+  ]
+    .map(
+      ([key, label]) =>
+        `<label class="setting-row">${t(label)}<input data-setting="${key}" type="checkbox" ${s[key] === undefined && key.startsWith("notify") ? "checked" : s[key] ? "checked" : ""}></label>`,
+    )
+    .join("")}</section><section class="panel"><h2 style="margin-bottom:12px">${t("sessionInfo")}</h2><p class="status" style="margin-bottom:14px">${t("sessionActive")}</p><p style="font-size:.86rem;margin-bottom:6px"><b>${escape(state.user.name)}</b> · ${t(state.user.role)}</p><p class="muted" style="font-size:.8rem;margin-bottom:6px">${escape(state.user.email)}</p><p class="muted" style="font-size:.78rem;margin-bottom:20px">${escape(state.user.organization)}</p><div class="detail-actions"><button type="button" class="btn danger" data-action="logout">${icon("logout")}${t("logout")}</button></div></section></div>`;
+}
+function deskView() {
+  const s = state.staff;
+  if (!s) return "";
+  const ready = s.reservations.filter((r) => r.state === "ready");
+  const waiting = s.reservations.filter((r) => r.state === "waiting");
+  const overdue = s.loans.filter((l) => new Date(l.dueAt) < new Date());
+  const nowMs = Date.now();
+  return `<div class="page-intro page-intro-row"><div><h1>${t("desk")}</h1><p>${t("deskSub")}</p></div><button type="button" class="btn secondary" data-action="print-report" data-doc="overdue">${icon("print")}${t("printOverdue")}</button></div><div class="stats"><div class="stat"><small>${t("readyPickups")}</small><strong>${ready.length}</strong></div><div class="stat"><small>${t("overdue")}</small><strong>${overdue.length}</strong></div><div class="stat"><small>${t("waitlistQueue")}</small><strong>${waiting.length}</strong></div><div class="stat"><small>${t("activeLoans")}</small><strong>${s.loans.length}</strong></div></div><div class="section-head"><h2>${t("readyPickups")}</h2></div><div class="table-wrap" tabindex="0" role="region" aria-label="${t("readyPickups")}"><table><thead><tr><th scope="col">${t("book")}</th><th scope="col">${t("readerName")}</th><th scope="col">${t("takeUntil")}</th><th scope="col">${t("actions")}</th></tr></thead><tbody>${ready.length ? ready.map((r) => `<tr><td data-label="${escape(t("book"))}"><strong>${escape(r.title)}</strong></td><td data-label="${escape(t("readerName"))}">${escape(r.reader)}</td><td data-label="${escape(t("takeUntil"))}">${r.expiresAt ? date(r.expiresAt, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : "—"}</td><td data-label="${escape(t("actions"))}">${r.copyId ? `<button class="btn small" data-action="issue-reserved" data-copy-id="${r.copyId}" data-user-id="${r.userId}">${icon("check")}${t("issueReserved")}</button>` : "—"}</td></tr>`).join("") : `<tr class="empty-row"><td colspan="4">${t("emptyReservations")}</td></tr>`}</tbody></table></div><div class="section-head" style="margin-top:26px"><h2>${t("overdueList")}</h2></div><div class="table-wrap" tabindex="0" role="region" aria-label="${t("overdueList")}"><table><thead><tr><th scope="col">${t("book")}</th><th scope="col">${t("readerName")}</th><th scope="col">${t("inventory")}</th><th scope="col">${t("due")}</th><th scope="col">${t("actions")}</th></tr></thead><tbody>${overdue.length ? overdue.map((l) => { const days = Math.max(1, Math.floor((nowMs - new Date(l.dueAt).getTime()) / 86400000)); return `<tr><td data-label="${escape(t("book"))}"><strong>${escape(l.title)}</strong></td><td data-label="${escape(t("readerName"))}">${escape(l.reader)}</td><td data-label="${escape(t("inventory"))}">${escape(l.inventoryNumber)}</td><td data-label="${escape(t("due"))}"><span class="status expired">${days} ${t("daysOverdue")}</span></td><td data-label="${escape(t("actions"))}"><div class="row-actions"><button class="btn outline small" data-action="print-loan" data-id="${l.id}">${icon("print")}${t("printReceipt")}</button><button class="btn secondary small" data-action="return" data-id="${l.id}">${t("returnBook")}</button></div></td></tr>`; }).join("") : `<tr class="empty-row"><td colspan="5">${t("noOverdue")}</td></tr>`}</tbody></table></div>`;
+}
+function analyticsView() {
+  const totalCopies = state.books.reduce((a, b) => a + Number(b.total || 0), 0);
+  const availCopies = state.books.reduce(
+    (a, b) => a + Number(b.available || 0),
+    0,
+  );
+  const util = totalCopies
+    ? Math.round(((totalCopies - availCopies) / totalCopies) * 100)
+    : 0;
+  const cats = [
+    "literature",
+    "technology",
+    "history",
+    "science",
+    "design",
+    "psychology",
+    "philosophy",
+  ]
+    .map((c) => ({ c, n: state.books.filter((b) => b.category === c).length }))
+    .filter((x) => x.n > 0)
+    .sort((a, b) => b.n - a.n);
+  const maxCat = Math.max(1, ...cats.map((x) => x.n));
+  const langs = [
+    ["kk", "Қазақша"],
+    ["ru", "Русский"],
+    ["en", "English"],
+  ].map(([code, label]) => ({
+    label,
+    n: state.books.filter((b) => b.language === code).length,
+  }));
+  const maxLang = Math.max(1, ...langs.map((x) => x.n));
+  const shortage = state.books
+    .filter((b) => Number(b.available || 0) <= 1 || Number(b.queueCount || 0) > 0)
+    .slice(0, 10);
+  const audit = [...(state.audit || [])]
+    .filter((e) => e && e.type)
+    .slice(-25)
+    .reverse();
+  return `<div class="page-intro page-intro-row"><div><h1>${t("analytics")}</h1><p>${t("analyticsSub")}</p></div><button type="button" class="btn secondary" data-action="print-report" data-doc="analytics">${icon("print")}${t("printAnalytics")}</button></div><div class="stats"><div class="stat"><small>${t("totalBooks")}</small><strong>${state.books.length}</strong></div><div class="stat"><small>${t("totalCopiesLabel")}</small><strong>${totalCopies}</strong></div><div class="stat"><small>${t("availableCopiesLabel")}</small><strong>${availCopies}</strong></div><div class="stat"><small>${t("fundUtilization")}</small><strong>${util}%</strong></div></div><div class="two-col" style="margin-bottom:24px"><section class="panel"><h2 style="margin-bottom:14px">${t("categoryStats")}</h2><div class="bar-list">${cats.map((x) => `<div class="bar-row"><div class="bar-meta"><span>${t(x.c)}</span><b>${x.n}</b></div><div class="bar-track"><div class="bar-fill" style="width:${Math.round((x.n / maxCat) * 100)}%"></div></div></div>`).join("")}</div></section><section class="panel"><h2 style="margin-bottom:14px">${t("langStats")}</h2><div class="bar-list">${langs.map((x) => `<div class="bar-row"><div class="bar-meta"><span>${x.label}</span><b>${x.n}</b></div><div class="bar-track"><div class="bar-fill alt" style="width:${Math.round((x.n / maxLang) * 100)}%"></div></div></div>`).join("")}</div></section></div><div class="section-head"><h2>${t("procurementTitle")}</h2></div><div class="table-wrap" tabindex="0" role="region" aria-label="${t("procurementTitle")}"><table><thead><tr><th scope="col">${t("book")}</th><th scope="col">${t("author")}</th><th scope="col">${t("copies")}</th><th scope="col">${t("queue")}</th></tr></thead><tbody>${shortage.length ? shortage.map((b) => `<tr><td data-label="${escape(t("book"))}"><strong>${escape(b.title)}</strong></td><td data-label="${escape(t("author"))}">${escape(b.author)}</td><td data-label="${escape(t("copies"))}"><span class="status ${b.available ? "" : "expired"}">${b.available}/${b.total}</span></td><td data-label="${escape(t("queue"))}">${b.queueCount || 0}</td></tr>`).join("") : `<tr class="empty-row"><td colspan="4">${t("noShortage")}</td></tr>`}</tbody></table></div><div class="section-head" style="margin-top:26px"><h2>${t("auditLogTitle")}</h2></div><div class="table-wrap" tabindex="0" role="region" aria-label="${t("auditLogTitle")}"><table><thead><tr><th scope="col">${t("auditEvent")}</th><th scope="col">${t("auditTime")}</th><th scope="col">${t("auditActor")}</th></tr></thead><tbody>${audit.length ? audit.map((e) => `<tr><td data-label="${escape(t("auditEvent"))}"><code>${escape(e.type)}</code></td><td data-label="${escape(t("auditTime"))}">${e.at ? date(e.at, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : "—"}</td><td data-label="${escape(t("auditActor"))}">${escape(e.actorId ?? "system")}</td></tr>`).join("") : `<tr class="empty-row"><td colspan="3">${t("noAudit")}</td></tr>`}</tbody></table></div>`;
+}
 function render() {
   applySettings();
   if (!state.user) {
@@ -461,18 +564,23 @@ function render() {
           ["assistant", "spark"],
           ["collections", "collections"],
           ["favorites", "heart"],
+          ["settingsPage", "shield"],
         ]
       : role === "librarian"
         ? [
             ["staff", "users"],
+            ["desk", "clipboard"],
             ["catalog", "catalog"],
             ["reviews", "star"],
+            ["settingsPage", "shield"],
           ]
         : [
             ["admin", "settings"],
+            ["analytics", "chart"],
             ["staff", "users"],
             ["catalog", "catalog"],
             ["reviews", "star"],
+            ["settingsPage", "shield"],
           ];
   const defaultPage =
     role === "reader" ? "home" : role === "admin" ? "admin" : "staff";
@@ -488,22 +596,25 @@ function render() {
           ["catalog", "catalog", "navCatalog"],
           ["reviews", "star", "navFeed"],
           ["mine", "book", "navMine"],
-          ["favorites", "heart", "navFavorites"],
+          ["settingsPage", "shield", "settingsPage"],
         ]
       : role === "librarian"
         ? [
             ["staff", "building", "navStaff"],
+            ["desk", "clipboard", "desk"],
             ["catalog", "catalog", "navCatalog"],
             ["reviews", "star", "navFeed"],
+            ["settingsPage", "shield", "settingsPage"],
           ]
         : [
             ["admin", "settings", "admin"],
+            ["analytics", "chart", "analytics"],
             ["staff", "building", "navStaff"],
-            ["catalog", "catalog", "navCatalog"],
             ["reviews", "star", "navFeed"],
+            ["settingsPage", "shield", "settingsPage"],
           ];
   $("#app").innerHTML =
-    `<div class="shell"><div class="sidebar-backdrop" data-action="close-menu" aria-hidden="true"></div><aside class="sidebar" aria-label="${t("menu")}"><div class="sidebar-head">${brand()}<button class="icon-btn mobile-close" data-action="close-menu" aria-label="${t("close")}">${icon("close")}</button></div><div class="nav-label">${t("menu")}</div><nav class="nav">${nav.map(([name, i]) => `<a href="#${name}" class="${state.page === name ? "active" : ""}" ${state.page === name ? 'aria-current="page"' : ""}>${icon(i)}${t(name)}${name === "mine" && activeLoanCount ? `<span class="pill">${activeLoanCount}</span>` : name === "reviews" && state.reviews.length ? `<span class="pill">${state.reviews.length}</span>` : ""}</a>`).join("")}</nav><div class="sidebar-bottom"><div class="library-badge">${icon("building")}<span><small>${t("organization")}</small><strong>${escape(state.user.organization)}</strong></span></div><button class="side-help" data-action="access">${icon("eye")}${t("settings")}</button><button class="side-help" data-action="help">${icon("help")}${t("help")}</button></div></aside><div class="content-wrap"><header class="topbar"><div class="topbar-left"><button class="icon-btn mobile-toggle" data-action="menu" aria-label="${t("menu")}" aria-expanded="false">${icon("menu")}</button><a class="mobile-title" href="#${defaultPage}"><img src="/assets/logo.svg" alt="" width="26" height="26"><span><strong>KITAP</strong><small>${t(state.page)}</small></span></a><span class="breadcrumb">${escape(state.user.organization)} <span style="padding:0 10px">/</span> <b>${t(state.page)}</b></span></div><div class="top-actions">${langSwitch()}<button class="icon-btn" data-action="access" aria-label="${t("settings")}">${icon("eye")}</button><button class="icon-btn" data-action="notifications" aria-label="${t("notifications")}${unread ? " (" + unread + ")" : ""}">${icon("bell")}${unread ? '<span class="dot"></span>' : ""}</button><button class="profile" data-action="profile" aria-label="${escape(state.user.name)}"><span class="avatar">${escape(state.user.name[0])}</span><span class="profile-text"><strong>${escape(state.user.name)}</strong><small>${t(state.user.role)}</small></span></button></div></header><main class="main" id="main" tabindex="-1">${{ home, catalog: () => catalog(), favorites: () => catalog(true), mine, reviews: reviewsPage, assistant, collections: () => `<div class="page-intro"><h1>${t("collections")}</h1><p>${t("collectionsTitle")}</p></div>${collectionCards()}<div style="margin-top:30px">${cards(state.books.slice(4, 8))}</div>`, staff, admin: () => admin() + management() }[state.page]()}<footer class="footer"><span>© ${new Date().getFullYear()} KITAP · ${t("footer")}</span><span>Қазақша · Русский · English · ${t("brand")}</span></footer></main></div><nav class="bottom-nav" aria-label="${t("mobileNav")}" style="grid-template-columns:repeat(${mobileNav.length},minmax(0,1fr))">${mobileNav.map(([name, i, labelKey]) => `<a href="#${name}" class="bottom-nav-item ${state.page === name ? "active" : ""}" ${state.page === name ? 'aria-current="page"' : ""}><span class="bottom-nav-icon">${icon(i)}${name === "mine" && activeLoanCount ? `<span class="bottom-badge">${activeLoanCount}</span>` : ""}</span><span class="bottom-nav-label">${t(labelKey)}</span></a>`).join("")}</nav></div>`;
+    `<div class="shell"><div class="sidebar-backdrop" data-action="close-menu" aria-hidden="true"></div><aside class="sidebar" aria-label="${t("menu")}"><div class="sidebar-head">${brand()}<button class="icon-btn mobile-close" data-action="close-menu" aria-label="${t("close")}">${icon("close")}</button></div><div class="nav-label">${t("menu")}</div><nav class="nav">${nav.map(([name, i]) => `<a href="#${name}" class="${state.page === name ? "active" : ""}" ${state.page === name ? 'aria-current="page"' : ""}>${icon(i)}${t(name)}${name === "mine" && activeLoanCount ? `<span class="pill">${activeLoanCount}</span>` : name === "reviews" && state.reviews.length ? `<span class="pill">${state.reviews.length}</span>` : ""}</a>`).join("")}</nav><div class="sidebar-bottom"><div class="library-badge">${icon("building")}<span><small>${t("organization")}</small><strong>${escape(state.user.organization)}</strong></span></div><button class="side-help" data-action="access">${icon("eye")}${t("settings")}</button><button class="side-help" data-action="help">${icon("help")}${t("help")}</button></div></aside><div class="content-wrap"><header class="topbar"><div class="topbar-left"><button class="icon-btn mobile-toggle" data-action="menu" aria-label="${t("menu")}" aria-expanded="false">${icon("menu")}</button><a class="mobile-title" href="#${defaultPage}"><img src="/assets/logo.svg" alt="" width="26" height="26"><span><strong>KITAP</strong><small>${t(state.page)}</small></span></a><span class="breadcrumb">${escape(state.user.organization)} <span style="padding:0 10px">/</span> <b>${t(state.page)}</b></span></div><div class="top-actions">${langSwitch()}<button class="icon-btn" data-action="access" aria-label="${t("settings")}">${icon("eye")}</button><button class="icon-btn" data-action="notifications" aria-label="${t("notifications")}${unread ? " (" + unread + ")" : ""}">${icon("bell")}${unread ? '<span class="dot"></span>' : ""}</button><button class="profile" data-action="profile" aria-label="${escape(state.user.name)}"><span class="avatar">${escape(state.user.name[0])}</span><span class="profile-text"><strong>${escape(state.user.name)}</strong><small>${t(state.user.role)}</small></span></button></div></header><main class="main" id="main" tabindex="-1">${{ home, catalog: () => catalog(), favorites: () => catalog(true), mine, reviews: reviewsPage, assistant, collections: () => `<div class="page-intro"><h1>${t("collections")}</h1><p>${t("collectionsTitle")}</p></div>${collectionCards()}<div style="margin-top:30px">${cards(state.books.slice(4, 8))}</div>`, staff, desk: deskView, analytics: analyticsView, settingsPage: settingsView, admin: () => admin() + management() }[state.page]()}<footer class="footer"><span>© ${new Date().getFullYear()} KITAP · ${t("footer")}</span><span>Қазақша · Русский · English · ${t("brand")}</span></footer></main></div><nav class="bottom-nav" aria-label="${t("mobileNav")}" style="grid-template-columns:repeat(${mobileNav.length},minmax(0,1fr))">${mobileNav.map(([name, i, labelKey]) => `<a href="#${name}" class="bottom-nav-item ${state.page === name ? "active" : ""}" ${state.page === name ? 'aria-current="page"' : ""}><span class="bottom-nav-icon">${icon(i)}${name === "mine" && activeLoanCount ? `<span class="bottom-badge">${activeLoanCount}</span>` : ""}</span><span class="bottom-nav-label">${t(labelKey)}</span></a>`).join("")}</nav></div>`;
   document.title = `${t(state.page)} · KITAP`;
 }
 function renderLogin() {
@@ -954,6 +1065,16 @@ document.addEventListener("click", async (event) => {
         render();
         break;
       }
+      case "issue-reserved":
+        button.disabled = true;
+        await api("/loans", {
+          copyId: Number(button.dataset.copyId),
+          userId: Number(button.dataset.userId),
+        });
+        await refresh();
+        render();
+        toast(t("issued"));
+        break;
     }
   } catch (error) {
     toast(error.message);
@@ -1072,6 +1193,29 @@ document.addEventListener("submit", async (event) => {
         render();
         toast(t("reviewSaved"));
         break;
+      case "password-form":
+        if (data.newPassword !== data.confirmPassword) {
+          $("#password-error").textContent = t("passwordMismatch");
+          break;
+        }
+        $("#password-error").textContent = "";
+        await api("/me/password", {
+          currentPassword: data.currentPassword,
+          newPassword: data.newPassword,
+        });
+        form.reset();
+        toast(t("passwordChanged"));
+        break;
+      case "email-form":
+        $("#email-error").textContent = "";
+        state.user = await api("/me/email", {
+          email: data.email,
+          currentPassword: data.currentPassword,
+        });
+        await refresh();
+        render();
+        toast(t("emailChanged"));
+        break;
       case "edit-book-form": {
         const b = state.books.find((b) => b.id == form.dataset.id);
         await api("/books/" + b.id + "/edit", {
@@ -1092,6 +1236,10 @@ document.addEventListener("submit", async (event) => {
     if (form.id === "login-form") $("#login-error").textContent = error.message;
     else if (form.id === "register-form")
       $("#register-error").textContent = error.message;
+    else if (form.id === "password-form")
+      $("#password-error").textContent = error.message;
+    else if (form.id === "email-form")
+      $("#email-error").textContent = error.message;
     else toast(error.message);
   } finally {
     if (submit) submit.disabled = false;

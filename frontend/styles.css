@@ -3210,3 +3210,49 @@ p {
     justify-content: flex-start;
   }
 }
+
+/* === Settings, Security, Librarian Desk & Admin Analytics === */
+.sec-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 16px;
+}
+.bar-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.bar-row {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+.bar-meta {
+  display: flex;
+  justify-content: space-between;
+  font-size: 0.82rem;
+}
+.bar-track {
+  block-size: 10px;
+  border-radius: 999px;
+  background: var(--bg);
+  overflow: hidden;
+  border: 1px solid var(--line);
+}
+.bar-fill {
+  block-size: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, var(--purple), #9d7bd8);
+}
+.bar-fill.alt {
+  background: linear-gradient(90deg, #bf467c, #e28ab1);
+}
+.table-wrap code {
+  font-family: Consolas, monospace;
+  font-size: 0.76rem;
+  background: var(--soft);
+  color: var(--purple-dark);
+  padding: 2px 7px;
+  border-radius: 6px;
+}

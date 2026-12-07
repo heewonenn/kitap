@@ -493,6 +493,60 @@ export class PreviewApi {
         };
         d.reviews.push(result);
       }
+    } else if (path === "/me/password") {
+      const cur = String(body?.currentPassword ?? "");
+      const nextPw = String(body?.newPassword ?? "");
+      if (nextPw.length < 8) throw Error("INVALID_INPUT");
+      const emailKey = String(u.email).toLowerCase();
+      d.credentials = d.credentials || {};
+      const ok = d.credentials[emailKey]
+        ? d.credentials[emailKey] === cur
+        : defaultPasswords[emailKey] === cur;
+      if (!ok) throw Error("INVALID_CREDENTIALS");
+      d.credentials[emailKey] = nextPw;
+      d.audit = Array.isArray(d.audit) ? d.audit : [];
+      d.audit.push({
+        id: d.audit.length + 1,
+        type: "security.password_changed",
+        actorId: u.id,
+        at: new Date().toISOString(),
+      });
+      result = { updated: true };
+    } else if (path === "/me/email") {
+      const cur = String(body?.currentPassword ?? "");
+      const newEmail = String(body?.email ?? "").trim().toLowerCase();
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(newEmail))
+        throw Error("INVALID_INPUT");
+      const oldEmail = String(u.email).toLowerCase();
+      d.credentials = d.credentials || {};
+      const ok = d.credentials[oldEmail]
+        ? d.credentials[oldEmail] === cur
+        : defaultPasswords[oldEmail] === cur;
+      if (!ok) throw Error("INVALID_CREDENTIALS");
+      if (
+        newEmail !== oldEmail &&
+        d.readers.some(
+          (r) => r.id !== u.id && String(r.email).toLowerCase() === newEmail,
+        )
+      )
+        throw Error("EMAIL_EXISTS");
+      const savedPw = d.credentials[oldEmail] || defaultPasswords[oldEmail];
+      if (savedPw && newEmail !== oldEmail) {
+        d.credentials[newEmail] = savedPw;
+        delete d.credentials[oldEmail];
+      }
+      u.email = newEmail;
+      d.audit = Array.isArray(d.audit) ? d.audit : [];
+      d.audit.push({
+        id: d.audit.length + 1,
+        type: "security.email_changed",
+        actorId: u.id,
+        at: new Date().toISOString(),
+      });
+      result = { ...user, email: newEmail };
+    } else if (path === "/admin/audit") {
+      if (role !== "admin") throw Error("FORBIDDEN");
+      result = Array.isArray(d.audit) ? [...d.audit] : [];
     } else if (path === "/admin/users") {
       if (role !== "admin") throw Error("FORBIDDEN");
       d.readers.push({
