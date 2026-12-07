@@ -1,4 +1,19 @@
 // Explicit browser-only showcase. Never used when runtime-config.mode is "server".
+const organizations = [
+  { id: 1, name: "Әл-Фараби атындағы ҚазҰУ / КазНУ им. аль-Фараби (Al-Farabi KazNU)" },
+  { id: 2, name: "Л.Н. Гумилев атындағы ЕҰУ / ЕНУ им. Л.Н. Гумилева (L.N. Gumilyov ENU)" },
+  { id: 3, name: "Satbayev University (Сәтбаев университеті)" },
+  { id: 4, name: "Astana IT University (AITU)" },
+  { id: 5, name: "ҚБТУ / КБТУ (Kazakh-British Technical University)" },
+  { id: 6, name: "Назарбаев Зияткерлік мектебі / НИШ (NIS)" },
+  { id: 7, name: "РФММ / РФМШ (Физика-математика мектебі)" },
+  { id: 8, name: "№159 Ы. Алтынсарин атындағы гимназия / Гимназия №159" },
+];
+const defaultPasswords = {
+  "reader@demo.kitap": "Kitap2026!",
+  "librarian@demo.kitap": "Librarian2026!",
+  "admin@demo.kitap": "Admin2026!",
+};
 export class PreviewApi {
   static async create() {
     const seed = await fetch("/books.json").then((r) => r.json());
@@ -150,23 +165,64 @@ export class PreviewApi {
   async request(path, body) {
     if (path === "/config")
       return {
-        demo: true,
-        version: "0.1.0",
+        demo: false,
+        registration: true,
+        version: "1.0.0",
         assistant: "catalog",
         photoRecognition: true,
       };
-    if (path === "/organizations")
-      return [
-        { id: 1, name: "KITAP University" },
-        { id: 2, name: "Демо мектеп / Демо школа" },
-      ];
+    if (path === "/organizations") return organizations.map((o) => ({ ...o }));
     if (path === "/auth/logout") {
       this.db.user = null;
       this.save();
       return {};
     }
-    if (path === "/auth/login")
-      throw Error("Демонстрация: выберите роль ниже / Демо рөлді таңдаңыз");
+    if (path === "/auth/login") {
+      const orgId = Number(body?.organizationId || 1);
+      const email = String(body?.email ?? "").trim().toLowerCase();
+      const password = String(body?.password ?? "");
+      this.init(orgId);
+      const orgData = this.db.orgs[orgId];
+      const actor = orgData.readers.find(
+        (r) => String(r.email).toLowerCase() === email,
+      );
+      const creds = orgData.credentials || {};
+      const ok =
+        actor &&
+        actor.active &&
+        (creds[email]
+          ? creds[email] === password
+          : defaultPasswords[email] === password);
+      if (!ok) throw Error("INVALID_CREDENTIALS");
+      this.db.user = { role: actor.role, userId: actor.id, org: orgId };
+      this.save();
+      return { id: actor.id, role: actor.role };
+    }
+    if (path === "/auth/register") {
+      const orgId = Number(body?.organizationId || 1);
+      const name = String(body?.name ?? "").trim();
+      const email = String(body?.email ?? "").trim().toLowerCase();
+      const password = String(body?.password ?? "");
+      if (name.length < 2 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || password.length < 8)
+        throw Error("INVALID_INPUT");
+      this.init(orgId);
+      const orgData = this.db.orgs[orgId];
+      if (orgData.readers.some((r) => String(r.email).toLowerCase() === email))
+        throw Error("EMAIL_EXISTS");
+      const reader = {
+        id: Math.max(0, ...orgData.readers.map((r) => r.id)) + 1,
+        name,
+        email,
+        role: "reader",
+        active: true,
+      };
+      orgData.readers.push(reader);
+      orgData.credentials = orgData.credentials || {};
+      orgData.credentials[email] = password;
+      this.db.user = { role: "reader", userId: reader.id, org: orgId };
+      this.save();
+      return { id: reader.id, role: "reader" };
+    }
     if (path === "/auth/demo") {
       this.init(body.organizationId);
       this.db.user = { role: body.role, org: body.organizationId };
@@ -377,18 +433,41 @@ export class PreviewApi {
     } else if (path === "/admin/settings") {
       if (role !== "admin") throw Error("FORBIDDEN");
       Object.assign(d, body);
+    } else if (/^\/reviews\/\d+\/like$/.test(path)) {
+      d.reviews = Array.isArray(d.reviews) ? d.reviews : [];
+      const post = d.reviews.find((r) => r.id === id);
+      if (!post) throw Error("NOT_FOUND");
+      post.likedBy = Array.isArray(post.likedBy) ? post.likedBy : [];
+      const idx = post.likedBy.indexOf(u.id);
+      if (idx >= 0) {
+        post.likedBy.splice(idx, 1);
+        post.likes = Math.max(0, Number(post.likes || 1) - 1);
+      } else {
+        post.likedBy.push(u.id);
+        post.likes = Number(post.likes || 0) + 1;
+      }
+      result = { ...post, liked: post.likedBy.includes(u.id) };
     } else if (path === "/reviews") {
       d.reviews = Array.isArray(d.reviews) ? d.reviews : [];
       if (body === undefined) {
-        result = [...d.reviews].sort(
-          (a, b) => new Date(b.createdAt) - new Date(a.createdAt),
-        );
+        result = [...d.reviews]
+          .sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt))
+          .map((r) => ({
+            ...r,
+            likes: Number(r.likes || 0),
+            liked: Array.isArray(r.likedBy) && r.likedBy.includes(u.id),
+          }));
       } else {
         const rating = Number(body.rating);
         const comment = String(body.comment ?? "").trim();
         const authorName = (
           String(body.authorName ?? "").trim() || u.name
         ).slice(0, 80);
+        const postType = ["recommend", "review", "quote"].includes(
+          body.postType,
+        )
+          ? body.postType
+          : "review";
         if (!Number.isInteger(rating) || rating < 1 || rating > 5)
           throw Error("INVALID_INPUT");
         if (comment.length < 5 || comment.length > 600)
@@ -402,9 +481,12 @@ export class PreviewApi {
           userId: u.id,
           authorName,
           role: u.role,
+          postType,
           bookId: book?.id ?? null,
           bookTitle: book?.title ?? "",
           rating,
+          likes: 0,
+          likedBy: [],
           comment,
           createdAt: new Date().toISOString(),
         };

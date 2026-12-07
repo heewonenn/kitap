@@ -41,7 +41,10 @@ const paths = {
 const icon = (name, extra = "") =>
   `<svg class="icon ${extra}" viewBox="0 0 24 24" aria-hidden="true"><path d="${paths[name] || paths.book}"/></svg>`;
 const state = {
-  lang: localStorage.getItem("kitap.lang") || "kk",
+  lang: ["kk", "ru", "en"].includes(localStorage.getItem("kitap.lang"))
+    ? localStorage.getItem("kitap.lang")
+    : "kk",
+  authTab: "login",
   user: null,
   books: [],
   activity: { loans: [], reservations: [], notifications: [] },
@@ -59,8 +62,20 @@ const state = {
   settings: JSON.parse(localStorage.getItem("kitap.settings") || "{}"),
   preview: null,
 };
-const t = (k) => texts[state.lang][k] || k;
-const locale = () => (state.lang === "kk" ? "kk-KZ" : "ru-RU");
+const t = (k) => texts[state.lang]?.[k] || texts.ru[k] || k;
+const locale = () =>
+  state.lang === "kk" ? "kk-KZ" : state.lang === "en" ? "en-US" : "ru-RU";
+const langSwitch = () =>
+  `<div class="lang-switch" role="group" aria-label="${t("language")}">${[
+    ["kk", "ҚАЗ"],
+    ["ru", "РУС"],
+    ["en", "ENG"],
+  ]
+    .map(
+      ([code, label]) =>
+        `<button type="button" class="lang-opt ${state.lang === code ? "active" : ""}" data-action="set-lang" data-lang="${code}" aria-pressed="${state.lang === code}">${label}</button>`,
+    )
+    .join("")}</div>`;
 const date = (value, opts = { day: "numeric", month: "short" }) => {
   const d = new Date(value);
   if (state.lang !== "kk")
@@ -232,12 +247,54 @@ function avgRating() {
     state.reviews.length
   ).toFixed(1);
 }
+function postTypeLabel(type) {
+  return t(
+    type === "recommend"
+      ? "typeRecommend"
+      : type === "quote"
+        ? "typeQuote"
+        : "typeReview",
+  );
+}
+function attachedBookHtml(r) {
+  const book = r.bookId
+    ? state.books.find((b) => String(b.id) === String(r.bookId))
+    : null;
+  if (!book)
+    return r.bookTitle
+      ? `<span class="status completed review-book-tag">${escape(r.bookTitle)}</span>`
+      : "";
+  const avail = Number(book.available || 0);
+  const total = Number(book.total || 0);
+  return `<button type="button" class="attached-book" data-action="detail" data-id="${book.id}"><span class="attached-spine cover ${escape(book.cover || "lavender")}" aria-hidden="true">${escape(book.title.slice(0, 2).toUpperCase())}</span><span class="attached-info"><strong>${escape(book.title)}</strong><small>${escape(book.author)} · ${book.publishedYear}</small><span class="attached-avail ${avail > 0 ? "ok" : "wait"}">${avail > 0 ? `${t("copiesFree")}: ${avail}/${total} ${t("copyCount")}` : `${t("allCopiesBusy")}${book.queueCount ? ` (${book.queueCount})` : ""}`}</span></span><span class="attached-cta">${t("checkAvailability")}${icon("arrow")}</span></button>`;
+}
 function reviewCard(r) {
-  return `<article class="review-card"><div class="review-head"><div><strong>${escape(r.authorName)}</strong><small class="muted">${t(r.role || "reader")} · ${date(r.createdAt, { day: "numeric", month: "short", year: "numeric" })}</small></div>${starsHtml(r.rating)}</div>${r.bookTitle ? `<span class="status completed review-book-tag">${escape(r.bookTitle)}</span>` : ""}<p class="review-text">${escape(r.comment)}</p></article>`;
+  const initials = String(r.authorName || "U")
+    .trim()
+    .split(/\s+/)
+    .slice(0, 2)
+    .map((w) => w[0] || "")
+    .join("")
+    .toUpperCase();
+  const meta = r.authorMeta || t(r.role || "reader");
+  return `<article class="review-card feed-post"><div class="review-head"><div class="feed-author"><span class="feed-avatar" aria-hidden="true">${escape(initials)}</span><div><strong>${escape(r.authorName)}</strong><small class="muted">${escape(meta)} · ${date(r.createdAt, { day: "numeric", month: "short", year: "numeric" })}</small></div></div><div class="feed-badges"><span class="status completed">${postTypeLabel(r.postType)}</span>${starsHtml(r.rating)}</div></div><p class="review-text">${escape(r.comment)}</p>${attachedBookHtml(r)}<div class="feed-footer"><button type="button" class="like-btn ${r.liked ? "liked" : ""}" data-action="like-post" data-id="${r.id}" aria-pressed="${!!r.liked}">${icon("heart")}<span>${Number(r.likes || 0)}</span></button>${r.bookId ? `<button type="button" class="text-btn" data-action="detail" data-id="${r.bookId}">${t("details")}${icon("arrow")}</button>` : ""}</div></article>`;
 }
 function reviewsPage() {
   const avg = avgRating();
-  return `<div class="page-intro"><h1>${t("reviews")}</h1><p>${t("reviewsSub")}</p></div><div class="rating-summary panel"><div class="rating-score"><strong>${avg}</strong><div>${starsHtml(Math.round(Number(avg)))}<small class="muted">${state.reviews.length} ${t("reviewCount")}</small></div></div><button type="button" class="btn secondary" data-action="print-report" data-doc="readers">${icon("print")}${t("printReaders")}</button></div><form id="review-form" class="panel" aria-labelledby="review-form-title" style="margin-bottom:24px"><h2 id="review-form-title" style="margin-bottom:16px">${t("leaveReview")}</h2><fieldset class="star-fieldset"><legend>${t("reviewRating")}</legend><div class="star-options">${[5, 4, 3, 2, 1].map((n) => `<label class="star-pill"><input type="radio" name="rating" value="${n}" ${n === 5 ? "checked" : ""}><span>${n} ★</span></label>`).join("")}</div></fieldset><div class="two-col">${field("authorName", "reviewAuthor", "text", state.user.name, 'required minlength="2" maxlength="80" autocomplete="name"')}<div class="field"><label for="review-book">${t("reviewBook")}</label><select id="review-book" name="bookId" class="form-control"><option value="">${t("generalLibrary")}</option>${state.books.map((b) => `<option value="${b.id}" ${String(state.reviewBookId) === String(b.id) ? "selected" : ""}>${escape(b.title)} — ${escape(b.author)}</option>`).join("")}</select></div></div><div class="field"><label for="comment">${t("reviewComment")}</label><textarea id="comment" name="comment" class="form-control" rows="3" required minlength="5" maxlength="600" placeholder="${t("reviewPlaceholder")}"></textarea></div><button class="btn" type="submit">${icon("star")}${t("reviewSubmit")}</button></form><section class="reviews-grid">${state.reviews.map(reviewCard).join("")}</section>`;
+  const staffPrint =
+    state.user.role !== "reader"
+      ? `<button type="button" class="btn secondary" data-action="print-report" data-doc="readers">${icon("print")}${t("printReaders")}</button>`
+      : "";
+  return `<div class="page-intro"><h1>${t("reviews")}</h1><p>${t("reviewsSub")}</p></div><div class="rating-summary panel"><div class="rating-score"><strong>${avg}</strong><div>${starsHtml(Math.round(Number(avg)))}<small class="muted">${state.reviews.length} ${t("reviewCount")}</small></div></div>${staffPrint}</div><form id="review-form" class="panel feed-composer" aria-labelledby="review-form-title"><h2 id="review-form-title" style="margin-bottom:14px">${t("leaveReview")}</h2><div class="composer-row"><fieldset class="star-fieldset"><legend>${t("postType")}</legend><div class="star-options">${[
+    ["recommend", "typeRecommend"],
+    ["review", "typeReview"],
+    ["quote", "typeQuote"],
+  ]
+    .map(
+      ([val, key], i) =>
+        `<label class="star-pill"><input type="radio" name="postType" value="${val}" ${i === 0 ? "checked" : ""}><span>${t(key)}</span></label>`,
+    )
+    .join("")}</div></fieldset><fieldset class="star-fieldset"><legend>${t("reviewRating")}</legend><div class="star-options">${[5, 4, 3, 2, 1].map((n) => `<label class="star-pill"><input type="radio" name="rating" value="${n}" ${n === 5 ? "checked" : ""}><span>${n} ★</span></label>`).join("")}</div></fieldset></div><div class="two-col">${field("authorName", "reviewAuthor", "text", state.user.name, 'required minlength="2" maxlength="80" autocomplete="name"')}<div class="field"><label for="review-book">${t("reviewBook")}</label><select id="review-book" name="bookId" class="form-control"><option value="">${t("generalLibrary")}</option>${state.books.map((b) => `<option value="${b.id}" ${String(state.reviewBookId) === String(b.id) ? "selected" : ""}>${escape(b.title)} — ${escape(b.author)} (${b.available}/${b.total})</option>`).join("")}</select></div></div><div class="field"><label for="comment">${t("reviewComment")}</label><textarea id="comment" name="comment" class="form-control" rows="3" required minlength="5" maxlength="600" placeholder="${t("reviewPlaceholder")}"></textarea></div><button class="btn" type="submit">${icon("star")}${t("reviewSubmit")}</button></form><section class="feed-stream">${state.reviews.map(reviewCard).join("")}</section>`;
 }
 function ensurePrintSheet() {
   let sheet = $("#print-sheet");
@@ -393,46 +450,68 @@ function render() {
     renderLogin();
     return;
   }
-  const nav = [
-    ["home", "home"],
-    ["catalog", "catalog"],
-    ["mine", "book"],
-    ["reviews", "star"],
-    ["assistant", "spark"],
-    ["collections", "collections"],
-    ["favorites", "heart"],
-  ];
-  if (state.user.role !== "reader") nav.push(["staff", "users"]);
-  if (state.user.role === "admin") nav.push(["admin", "settings"]);
-  if (!nav.some((n) => n[0] === state.page)) state.page = "home";
+  const role = state.user.role;
+  const nav =
+    role === "reader"
+      ? [
+          ["home", "home"],
+          ["catalog", "catalog"],
+          ["reviews", "star"],
+          ["mine", "book"],
+          ["assistant", "spark"],
+          ["collections", "collections"],
+          ["favorites", "heart"],
+        ]
+      : role === "librarian"
+        ? [
+            ["staff", "users"],
+            ["catalog", "catalog"],
+            ["reviews", "star"],
+          ]
+        : [
+            ["admin", "settings"],
+            ["staff", "users"],
+            ["catalog", "catalog"],
+            ["reviews", "star"],
+          ];
+  const defaultPage =
+    role === "reader" ? "home" : role === "admin" ? "admin" : "staff";
+  if (!nav.some((n) => n[0] === state.page)) state.page = defaultPage;
   const unread = state.activity.notifications.filter((n) => !n.seen).length;
   const activeLoanCount = state.activity.loans.filter(
     (l) => !l.returnedAt,
   ).length;
   const mobileNav =
-    state.user.role === "reader"
+    role === "reader"
       ? [
           ["home", "home", "navHome"],
           ["catalog", "catalog", "navCatalog"],
+          ["reviews", "star", "navFeed"],
           ["mine", "book", "navMine"],
-          ["reviews", "star", "reviews"],
           ["favorites", "heart", "navFavorites"],
         ]
-      : [
-          ["home", "home", "navHome"],
-          ["catalog", "catalog", "navCatalog"],
-          ["staff", "building", "navStaff"],
-          ["reviews", "star", "reviews"],
-          ["favorites", "heart", "navFavorites"],
-        ];
+      : role === "librarian"
+        ? [
+            ["staff", "building", "navStaff"],
+            ["catalog", "catalog", "navCatalog"],
+            ["reviews", "star", "navFeed"],
+          ]
+        : [
+            ["admin", "settings", "admin"],
+            ["staff", "building", "navStaff"],
+            ["catalog", "catalog", "navCatalog"],
+            ["reviews", "star", "navFeed"],
+          ];
   $("#app").innerHTML =
-    `<div class="shell"><div class="sidebar-backdrop" data-action="close-menu" aria-hidden="true"></div><aside class="sidebar" aria-label="${t("menu")}"><div class="sidebar-head">${brand()}<button class="icon-btn mobile-close" data-action="close-menu" aria-label="${t("close")}">${icon("close")}</button></div><div class="nav-label">${t("menu")}</div><nav class="nav">${nav.map(([name, i]) => `<a href="#${name}" class="${state.page === name ? "active" : ""}" ${state.page === name ? 'aria-current="page"' : ""}>${icon(i)}${t(name)}${name === "mine" && activeLoanCount ? `<span class="pill">${activeLoanCount}</span>` : name === "reviews" && state.reviews.length ? `<span class="pill">${state.reviews.length}</span>` : ""}</a>`).join("")}</nav><div class="sidebar-bottom"><div class="library-badge">${icon("building")}<span><small>${t("organization")}</small><strong>${escape(state.user.organization)}</strong></span></div><button class="side-help" data-action="access">${icon("eye")}${t("settings")}</button><button class="side-help" data-action="help">${icon("help")}${t("help")}</button></div></aside><div class="content-wrap"><header class="topbar"><div class="topbar-left"><button class="icon-btn mobile-toggle" data-action="menu" aria-label="${t("menu")}" aria-expanded="false">${icon("menu")}</button><a class="mobile-title" href="#home"><img src="/assets/logo.svg" alt="" width="26" height="26"><span><strong>KITAP</strong><small>${t(state.page)}</small></span></a><span class="breadcrumb">${escape(state.user.organization)} <span style="padding:0 10px">/</span> <b>${t(state.page)}</b></span></div><div class="top-actions">${state.config.demo ? `<span class="demo-tag">${t("demo")}</span>` : ""}<button class="lang-btn" data-action="language" aria-label="Қазақша / Русский">${state.lang === "kk" ? "ҚАЗ" : "РУС"}⌄</button><button class="icon-btn" data-action="access" aria-label="${t("settings")}">${icon("eye")}</button><button class="icon-btn" data-action="notifications" aria-label="${t("notifications")}${unread ? " (" + unread + ")" : ""}">${icon("bell")}${unread ? '<span class="dot"></span>' : ""}</button><button class="profile" data-action="profile" aria-label="${escape(state.user.name)}"><span class="avatar">${escape(state.user.name[0])}</span><span class="profile-text"><strong>${escape(state.user.name)}</strong><small>${t(state.user.role)}</small></span></button></div></header><main class="main" id="main" tabindex="-1">${state.preview ? `<div class="notice">${t("preview")}</div>` : ""}${{ home, catalog: () => catalog(), favorites: () => catalog(true), mine, reviews: reviewsPage, assistant, collections: () => `<div class="page-intro"><h1>${t("collections")}</h1><p>${t("collectionsTitle")}</p></div>${collectionCards()}<div style="margin-top:30px">${cards(state.books.slice(4, 8))}</div>`, staff, admin: () => admin() + management() }[state.page]()}<footer class="footer"><span>© ${new Date().getFullYear()} KITAP · ${t("footer")}</span><span>Қазақша & Русский · ${t("brand")}</span></footer></main></div><nav class="bottom-nav" aria-label="${t("mobileNav")}">${mobileNav.map(([name, i, labelKey]) => `<a href="#${name}" class="bottom-nav-item ${state.page === name ? "active" : ""}" ${state.page === name ? 'aria-current="page"' : ""}><span class="bottom-nav-icon">${icon(i)}${name === "mine" && activeLoanCount ? `<span class="bottom-badge">${activeLoanCount}</span>` : ""}</span><span class="bottom-nav-label">${t(labelKey)}</span></a>`).join("")}</nav></div>`;
+    `<div class="shell"><div class="sidebar-backdrop" data-action="close-menu" aria-hidden="true"></div><aside class="sidebar" aria-label="${t("menu")}"><div class="sidebar-head">${brand()}<button class="icon-btn mobile-close" data-action="close-menu" aria-label="${t("close")}">${icon("close")}</button></div><div class="nav-label">${t("menu")}</div><nav class="nav">${nav.map(([name, i]) => `<a href="#${name}" class="${state.page === name ? "active" : ""}" ${state.page === name ? 'aria-current="page"' : ""}>${icon(i)}${t(name)}${name === "mine" && activeLoanCount ? `<span class="pill">${activeLoanCount}</span>` : name === "reviews" && state.reviews.length ? `<span class="pill">${state.reviews.length}</span>` : ""}</a>`).join("")}</nav><div class="sidebar-bottom"><div class="library-badge">${icon("building")}<span><small>${t("organization")}</small><strong>${escape(state.user.organization)}</strong></span></div><button class="side-help" data-action="access">${icon("eye")}${t("settings")}</button><button class="side-help" data-action="help">${icon("help")}${t("help")}</button></div></aside><div class="content-wrap"><header class="topbar"><div class="topbar-left"><button class="icon-btn mobile-toggle" data-action="menu" aria-label="${t("menu")}" aria-expanded="false">${icon("menu")}</button><a class="mobile-title" href="#${defaultPage}"><img src="/assets/logo.svg" alt="" width="26" height="26"><span><strong>KITAP</strong><small>${t(state.page)}</small></span></a><span class="breadcrumb">${escape(state.user.organization)} <span style="padding:0 10px">/</span> <b>${t(state.page)}</b></span></div><div class="top-actions">${langSwitch()}<button class="icon-btn" data-action="access" aria-label="${t("settings")}">${icon("eye")}</button><button class="icon-btn" data-action="notifications" aria-label="${t("notifications")}${unread ? " (" + unread + ")" : ""}">${icon("bell")}${unread ? '<span class="dot"></span>' : ""}</button><button class="profile" data-action="profile" aria-label="${escape(state.user.name)}"><span class="avatar">${escape(state.user.name[0])}</span><span class="profile-text"><strong>${escape(state.user.name)}</strong><small>${t(state.user.role)}</small></span></button></div></header><main class="main" id="main" tabindex="-1">${{ home, catalog: () => catalog(), favorites: () => catalog(true), mine, reviews: reviewsPage, assistant, collections: () => `<div class="page-intro"><h1>${t("collections")}</h1><p>${t("collectionsTitle")}</p></div>${collectionCards()}<div style="margin-top:30px">${cards(state.books.slice(4, 8))}</div>`, staff, admin: () => admin() + management() }[state.page]()}<footer class="footer"><span>© ${new Date().getFullYear()} KITAP · ${t("footer")}</span><span>Қазақша · Русский · English · ${t("brand")}</span></footer></main></div><nav class="bottom-nav" aria-label="${t("mobileNav")}" style="grid-template-columns:repeat(${mobileNav.length},minmax(0,1fr))">${mobileNav.map(([name, i, labelKey]) => `<a href="#${name}" class="bottom-nav-item ${state.page === name ? "active" : ""}" ${state.page === name ? 'aria-current="page"' : ""}><span class="bottom-nav-icon">${icon(i)}${name === "mine" && activeLoanCount ? `<span class="bottom-badge">${activeLoanCount}</span>` : ""}</span><span class="bottom-nav-label">${t(labelKey)}</span></a>`).join("")}</nav></div>`;
   document.title = `${t(state.page)} · KITAP`;
 }
 function renderLogin() {
   document.title = "KITAP — " + t("brand");
+  const isReg = state.authTab === "register";
+  const orgSelect = `<div class="field"><label for="organization">${t("organization")}</label><select class="form-control" id="organization" name="organizationId">${state.organizations.map((o) => `<option value="${o.id}">${escape(o.name)}</option>`).join("")}</select></div>`;
   $("#app").innerHTML =
-    `<main class="auth-page" id="main"><section class="auth-visual">${ornament()}${brand()}<div><div class="eyebrow">${t("heroEyebrow")}</div><h1>${t("loginVisual")}</h1><p>${t("loginVisualSub")}</p>${art()}</div><small>${t("footer")}</small></section><section class="auth-form-wrap"><div class="auth-top"><div class="auth-mobile-brand"><img src="/assets/logo.svg" alt="" width="34" height="34"><span><strong>KITAP</strong><small>${t("brand")}</small></span></div><div class="auth-top-actions"><button class="lang-btn" data-action="language">${state.lang === "kk" ? "ҚАЗ" : "РУС"}⌄</button><button class="icon-btn" data-action="access" aria-label="${t("settings")}">${icon("eye")}</button></div></div><h2>${t("loginTitle")}</h2><p>${t("loginSub")}</p><form id="login-form"><div class="field"><label for="organization">${t("organization")}</label><select class="form-control" id="organization" name="organizationId">${state.organizations.map((o) => `<option value="${o.id}">${escape(o.name)}</option>`).join("")}</select></div>${field("email", "email", "email", "", 'required autocomplete="username" maxlength="180"')}${field("password", "password", "password", "", 'required autocomplete="current-password" maxlength="256"')}<div class="error" id="login-error" role="alert"></div><button class="btn">${t("login")}${icon("arrow")}</button><button type="button" class="text-btn" data-action="forgot" style="margin:12px auto">${t("forgot")}</button></form>${state.config.demo ? `<section class="demo-login"><h3>${t("demoTitle")}</h3><p>${t("demoSub")}</p><div class="demo-roles">${["reader", "librarian", "admin"].map((r) => `<button class="btn ${r === "reader" ? "" : "secondary"}" data-action="demo-login" data-role="${r}">${t(r)}</button>`).join("")}</div></section>` : ""}${state.preview ? `<p class="notice" style="margin-top:18px">${t("preview")}</p>` : ""}</section></main>`;
+    `<main class="auth-page" id="main"><section class="auth-visual">${ornament()}${brand()}<div><div class="eyebrow">${t("heroEyebrow")}</div><h1>${t("loginVisual")}</h1><p>${t("loginVisualSub")}</p>${art()}</div><small>${t("footer")}</small></section><section class="auth-form-wrap"><div class="auth-top"><div class="auth-mobile-brand"><img src="/assets/logo.svg" alt="" width="34" height="34"><span><strong>KITAP</strong><small>${t("brand")}</small></span></div><div class="auth-top-actions">${langSwitch()}<button class="icon-btn" data-action="access" aria-label="${t("settings")}">${icon("eye")}</button></div></div><div class="auth-tabs" role="tablist"><button type="button" role="tab" class="auth-tab ${!isReg ? "active" : ""}" aria-selected="${!isReg}" data-action="auth-tab" data-tab="login">${t("signInTab")}</button><button type="button" role="tab" class="auth-tab ${isReg ? "active" : ""}" aria-selected="${isReg}" data-action="auth-tab" data-tab="register">${t("registerTab")}</button></div><h2>${t(isReg ? "registerTitle" : "loginTitle")}</h2><p>${t(isReg ? "registerSub" : "loginSub")}</p>${isReg ? `<form id="register-form">${orgSelect}${field("name", "name", "text", "", 'required minlength="2" maxlength="160" autocomplete="name"')}${field("email", "email", "email", "", 'required maxlength="180" autocomplete="email"')}${field("password", "password", "password", "", 'required minlength="8" maxlength="256" autocomplete="new-password"')}<p class="muted" style="font-size:.75rem;margin:-8px 0 14px">${t("registerPassHint")}</p><div class="error" id="register-error" role="alert"></div><button class="btn" type="submit">${t("registerBtn")}${icon("arrow")}</button></form>` : `<form id="login-form">${orgSelect}${field("email", "email", "email", "", 'required autocomplete="username" maxlength="180"')}${field("password", "password", "password", "", 'required autocomplete="current-password" maxlength="256"')}<div class="error" id="login-error" role="alert"></div><button class="btn" type="submit">${t("login")}${icon("arrow")}</button><button type="button" class="text-btn" data-action="forgot" style="margin:12px auto">${t("forgot")}</button></form><p class="muted auth-note">${t("staffLoginNote")}</p>`}</section></main>`;
 }
 function modal(title, html) {
   lastFocus = document.activeElement;
@@ -606,10 +685,24 @@ document.addEventListener("click", async (event) => {
   const action = button.dataset.action;
   try {
     switch (action) {
-      case "language":
-        state.lang = state.lang === "kk" ? "ru" : "kk";
+      case "language": {
+        const order = ["kk", "ru", "en"];
+        state.lang = order[(order.indexOf(state.lang) + 1) % 3];
         localStorage.setItem("kitap.lang", state.lang);
         $("#dialog").close();
+        render();
+        break;
+      }
+      case "set-lang":
+        if (["kk", "ru", "en"].includes(button.dataset.lang)) {
+          state.lang = button.dataset.lang;
+          localStorage.setItem("kitap.lang", state.lang);
+          $("#dialog").close();
+          render();
+        }
+        break;
+      case "auth-tab":
+        state.authTab = button.dataset.tab === "register" ? "register" : "login";
         render();
         break;
       case "menu":
@@ -852,6 +945,15 @@ document.addEventListener("click", async (event) => {
         location.hash = "reviews";
         render();
         break;
+      case "like-post": {
+        const updated = await api(`/reviews/${button.dataset.id}/like`, {});
+        const idx = state.reviews.findIndex(
+          (r) => String(r.id) === String(updated.id),
+        );
+        if (idx >= 0) state.reviews[idx] = updated;
+        render();
+        break;
+      }
     }
   } catch (error) {
     toast(error.message);
@@ -876,9 +978,26 @@ document.addEventListener("submit", async (event) => {
         });
         state.user = await api("/me");
         await refresh();
+        state.page =
+          state.user.role === "reader"
+            ? "home"
+            : state.user.role === "admin"
+              ? "admin"
+              : "staff";
+        location.hash = state.page;
+        render();
+        break;
+      case "register-form":
+        await api("/auth/register", {
+          ...data,
+          organizationId: Number(data.organizationId),
+        });
+        state.user = await api("/me");
+        await refresh();
         state.page = "home";
         location.hash = "home";
         render();
+        toast(t("registerSuccess"));
         break;
       case "search-form":
         state.filter.query = data.query;
@@ -945,6 +1064,7 @@ document.addEventListener("submit", async (event) => {
           authorName: data.authorName,
           bookId: data.bookId ? Number(data.bookId) : null,
           rating: Number(data.rating),
+          postType: data.postType || "review",
           comment: data.comment,
         });
         state.reviewBookId = "";
@@ -970,6 +1090,8 @@ document.addEventListener("submit", async (event) => {
     }
   } catch (error) {
     if (form.id === "login-form") $("#login-error").textContent = error.message;
+    else if (form.id === "register-form")
+      $("#register-error").textContent = error.message;
     else toast(error.message);
   } finally {
     if (submit) submit.disabled = false;
