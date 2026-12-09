@@ -17,7 +17,7 @@ const defaultPasswords = {
 };
 export class PreviewApi {
   static async create() {
-    const seed = await fetch("/books.json").then((r) => r.json());
+    const seed = await fetch("./books.json").then((r) => r.json());
     return new PreviewApi(seed);
   }
   constructor(seed) {
